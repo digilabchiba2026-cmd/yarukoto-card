@@ -2905,11 +2905,11 @@ function applyRemote(ops,from,cid){
     try{LG.applyOp(S,op,role)}catch(e){}markApplied(op.id);seen.add(op.id);n++}
   if(n)LG.prune(S,today());return n;
 }
-function buildSnap(cid){
-  const k=kidOf(cid);if(!k)return null;const from=LG.shift(today(),-7),tasks={};
+function buildSnap(cid,days){
+  const k=kidOf(cid);if(!k)return null;const from=LG.shift(today(),-(days??7)),tasks={};
   Object.entries(S.tasks[cid]||{}).forEach(([d,l])=>{if(d>=from)tasks[d]=l});
   return {kid:{id:k.id,name:k.name,code:'',fpin:'',classes:[],flowers:k.flowers},tasks,templates:S.templates.filter(t=>LG.tplApplies(t,k)),
-    cheers:S.cheers.filter(x=>x.cid===cid).slice(-30),help:S.help.filter(x=>x.cid===cid).slice(-20)};
+    cheers:S.cheers.filter(x=>x.cid===cid).slice((days??7)<7?-10:-30),help:S.help.filter(x=>x.cid===cid&&!x.done).concat(S.help.filter(x=>x.cid===cid&&x.done).slice(-5))};
 }
 function applySnap(sn,ack){
   const keep={mode:'child',link:S.link,pinH:S.pinH||'',outbox:S.outbox||[],sentLog:S.sentLog||[],lastIn:S.lastIn||0,applied:S.applied||[]};
@@ -2931,20 +2931,29 @@ async function syncNow(){
         if(o){if(o.unpair)S.unpaired=true;else if(o.snap)applySnap(o.snap,o.ack||0);else applyRemote(o.ops,'p');changed=true}
         S.lastIn=m.seq;save()}
       S.outbox=S.outbox||[];
-      while(S.outbox.length){const m=S.outbox[0];const r=await relay(L.r,{a:'put',box:L.c,data:await seal(L.k,{from:'c',ops:m.ops})});
+      while(S.outbox.length){const m=S.outbox[0];const data=await seal(L.k,{from:'c',ops:m.ops});if(data.length>44000){S.outbox.shift();save();continue}
+        const r=await relay(L.r,{a:'put',box:L.c,data});
         S.sentLog=(S.sentLog||[]).concat({seq:r.seq,ops:m.ops}).slice(-300);S.outbox.shift();save()}
     }else{
+      let anyErr=false;
       for(const cid of Object.keys(S.pair||{})){const P=S.pair[cid];
+       try{
         if(!P.gone){const g=await relay(P.r,{a:'get',box:P.c,since:P.lastIn||0});
           for(const m of g.msgs){let o=null;try{o=await unseal(P.k,m.data)}catch(e){}
             if(o&&applyRemote(o.ops,'c',cid))changed=true;P.lastIn=m.seq;P.lastAt=Date.now();save()}}
         const q=(S.out||{})[cid]||[];
         while(q.length){const x=q[0];let body;
-          if(x.snap){const sn=buildSnap(cid);if(!sn){q.shift();continue}body={from:'p',snap:sn,ack:P.lastIn||0}}
-          else if(x.unpair)body={unpair:true};else body={from:'p',ops:x.ops};
-          await relay(P.r,{a:'put',box:P.p,data:await seal(P.k,body)});q.shift();save()}
+          if(x.snap){let days=7,data=null;
+            while(days>=0){const sn=buildSnap(cid,days);if(!sn)break;data=await seal(P.k,{from:'p',snap:sn,ack:P.lastIn||0});if(data.length<=44000)break;data=null;days=days>3?3:days-1}
+            if(!data){q.shift();save();continue}
+            await relay(P.r,{a:'put',box:P.p,data});q.shift();save();continue}
+          if(x.unpair)body={unpair:true};else body={from:'p',ops:x.ops};
+          const data=await seal(P.k,body);if(data.length>44000){q.shift();save();continue}
+          await relay(P.r,{a:'put',box:P.p,data});q.shift();save()}
         if(P.gone){delete S.pair[cid];if(S.out)delete S.out[cid];save()}
+       }catch(e){anyErr=true}
       }
+      if(anyErr)throw new Error('partial');
     }
     syncOkAt=Date.now();syncErrAt=0;
   }catch(e){syncErrAt=Date.now()}
