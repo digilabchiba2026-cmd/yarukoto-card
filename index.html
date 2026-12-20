@@ -3046,7 +3046,7 @@ function renderChild(){
         <p class="ttext">${esc(t.text)}</p>
         <p class="hint"><span>おわったら みぎへ</span><span class="arr" aria-hidden="true">➜</span><span>スワイプ</span></p>
       </article></section>
-      ${wait?'<p class="hstat wait" role="status">🙋 ${HELPMSG()}</p>':okh?`<p class="hstat ok" role="status">✅ おうちの ひとが きづいたよ</p>`:''}
+      ${wait?'<p class="hstat wait" role="status">🙋 '+HELPMSG()+'</p>':okh?`<p class="hstat ok" role="status">✅ おうちの ひとが きづいたよ</p>`:''}
       <div class="acts"><button type="button" data-act="say">🔊 よむ</button><button class="go" type="button" data-act="go">できた！</button><button class="helpb" type="button" data-act="help" ${wait?'disabled':''}>🙋 こまった</button></div>
       <div class="sub2"><button type="button" data-act="undo" ${l.some(x=>x.done)?'':'disabled'}>↩ ひとつ もどす</button></div>
       <p class="next">${nx?`<span>つぎは：</span> ${esc(nx.icon)} ${esc(D.kana&&nx.kana?nx.kana:nx.text)}`:'<span>これで さいご！</span>'}</p>
@@ -3321,7 +3321,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='c
 window.addEventListener('hashchange',route);
 window.addEventListener('online',()=>syncSoon(300));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
-setInterval(()=>{if(!document.hidden)syncNow()},240000);
+let lastTouch=Date.now(),lastPoll=0;
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true}));
+/* 画面を使っている間（最後の操作から10分以内）は20秒おき、それ以外は4分おきに確認 */
+setInterval(()=>{if(document.hidden)return;const busy=Date.now()-lastTouch<600000,gap=busy?20000:240000;if(Date.now()-lastPoll>=gap){lastPoll=Date.now();syncNow()}},5000);
 applyD();route();syncNow();
 }
 
