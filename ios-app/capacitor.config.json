@@ -1,0 +1,15 @@
+{
+  "appId": "com.digilabchiba.yarukotocard",
+  "appName": "やることカード",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#ffffff",
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#2f7d4f"
+    }
+  }
+}

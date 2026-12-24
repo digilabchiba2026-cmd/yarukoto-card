@@ -2831,10 +2831,15 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const app=$('app');
+/* iPhoneアプリ版（Capacitor）のときだけ使う部分。Web版では APP=false */
+const APP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const PL=APP?(Capacitor.Plugins||{}):{};
+const PUBLIC_URL='https://digilabchiba2026-cmd.github.io/yarukoto-card/';
 const KEY='yarukoto.home.v1',DKEY='yarukoto.home.dev';
 let STORE_OK=true;const mem={};
 function ld(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){STORE_OK=false;return mem[k]??d}}
-function sv(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){STORE_OK=false}}
+function sv(k,v){mem[k]=v;const j=JSON.stringify(v);try{localStorage.setItem(k,j)}catch(e){STORE_OK=false}
+  if(APP&&PL.Preferences)try{PL.Preferences.set({key:k,value:j}).catch(()=>{})}catch(e){}}
 
 /* ---------- データ（このスマホの中だけに保存） ---------- */
 function homeTemplates(){const T=(i,t,k)=>({icon:i,text:t,kana:k,where:'home'});return [
@@ -2973,7 +2978,7 @@ async function makePair(cid){
 }
 function pairLink(cid){const P=(S.pair||{})[cid],k=kidOf(cid);if(!P||!k)return '';
   const info={v:1,r:P.r,k:P.k,p:P.p,c:P.c,id:cid,n:k.name,h:S.pinH||''};
-  return location.origin+location.pathname+'#pair='+b64u.enc(new TextEncoder().encode(JSON.stringify(info)))}
+  return (APP?PUBLIC_URL:location.origin+location.pathname)+'#pair='+b64u.enc(new TextEncoder().encode(JSON.stringify(info)))}
 function readPairHash(){
   if(!location.hash.startsWith('#pair='))return null;
   try{const o=JSON.parse(new TextDecoder().decode(b64u.dec(location.hash.slice(6))));if(o&&o.v===1&&o.k&&o.p&&o.c&&o.r&&o.id)return o}catch(e){}
@@ -3098,6 +3103,30 @@ $('modal').addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').hidden
 
 
 
+/* ---------- iPhoneアプリだけの機能（ふるえ・毎日のおしらせ・QR読み取り） ---------- */
+if(APP&&PL.Haptics){const H=PL.Haptics,w=(name,h)=>{const f=snd[name];if(!f)return;snd[name]=function(){if(D.vib!==false)try{Promise.resolve(h()).catch(()=>{})}catch(e){}return f.apply(this,arguments)}};
+  w('flick',()=>H.impact({style:'MEDIUM'}));w('all',()=>H.notification({type:'SUCCESS'}));w('undo',()=>H.impact({style:'LIGHT'}));w('bell',()=>H.notification({type:'WARNING'}))}
+const NT_DEF={am:'07:00',pm:'16:30'};
+function natSet(ch){if(!APP)return '';const N=D.nt||{};
+  return `<div style="display:grid;gap:8px;border-top:2px dashed var(--line);padding-top:10px"><span style="font-weight:700">毎日のおしらせ（このiPhoneに通知します）</span>
+   ${[['am','朝'],['pm','夕方']].map(([k,l])=>{const x=N[k]||{};return `<div class="bar" style="margin:0;align-items:center"><label class="ck"><input type="checkbox" id="n-${k}" ${x.on?'checked':''}>${l}にしらせる</label><label class="sr" for="n-${k}-t">${l}の時刻</label><input type="time" id="n-${k}-t" value="${esc(x.t||NT_DEF[k])}" style="font:inherit;padding:.3em;border:2px solid var(--line);border-radius:8px"></div>`}).join('')}
+   ${ch('s-vib','さわったときに ふるえる',D.vib!==false)}</div>`}
+async function natSchedule(ask){if(!APP||!PL.LocalNotifications)return;const LN=PL.LocalNotifications;
+  try{await LN.cancel({notifications:[{id:101},{id:102}]})}catch(e){}
+  const N=D.nt||{},list=[];
+  [['am',101],['pm',102]].forEach(([k,id])=>{const x=N[k];if(x&&x.on){const t=/^\d\d:\d\d$/.test(x.t||'')?x.t:NT_DEF[k];const[h,m]=t.split(':').map(Number);
+    list.push({id,title:'やることカード',body:'やることの じかんだよ。カードを ひらこう！',schedule:{on:{hour:h,minute:m},allowWhileIdle:true}})}});
+  if(!list.length)return;
+  try{let p=await LN.checkPermissions();if(p.display!=='granted'&&ask)p=await LN.requestPermissions();
+    if(p.display!=='granted'){if(ask)toast('iPhoneの「設定」で、やることカードの通知をオンにしてください');return}
+    await LN.schedule({notifications:list});if(ask)toast('おしらせを設定しました')}catch(e){if(ask)toast('おしらせを設定できませんでした')}}
+function usePairText(t){const m=String(t||'').match(/#pair=[A-Za-z0-9_=-]+/);if(!m){toast('「つなぐリンク」ではないようです');return}
+  location.hash=m[0];route()}
+function scanPair(){const BS=PL.CapacitorBarcodeScanner;if(!BS){toast('この端末ではQRコードを読み取れません');return}
+  BS.scanBarcode({hint:0,scanInstructions:'おうちの人のスマホのQRコードを写してください',scanButton:false,scanText:'',cameraDirection:1,scanOrientation:3})
+   .then(r=>usePairText(r&&r.ScanResult))
+   .catch(err=>{const m=String(err&&(err.code||err.message)||err);if(/cancel/i.test(m))return;toast(/denied|access|permission/i.test(m)?'カメラが使えません。iPhoneの「設定」でカメラを許可してください':'読み取れませんでした。もう一度ためしてください')})}
+
 /* ---------- 最初の設定・子どもがいないとき ---------- */
 function renderNoKid(){
   if(!S.children.length)return renderSetup();
@@ -3111,7 +3140,10 @@ function renderSetup(){
    <p class="note">暗証番号は、お子さんが「おうちの人」の画面を開けないようにするためのものです。お子さんには教えないでください。きょうだいは、あとから追加できます。</p>
    ${STORE_OK?'':'<p class="err">このブラウザでは保存ができない設定になっています。閉じると内容が消えます。</p>'}
    <button class="primary" type="submit">はじめる（おうちの人のスマホ）</button>
-   <div class="note"><b>子どものスマホで使うとき</b><br>ここでは何も入力せず、おうちの人のスマホで作った「つなぐリンク」をこのスマホで開くか、そのQRコードを読み取ってください。</div></form>`;
+   ${APP?`<div class="note"><b>子どものiPhoneで使うとき</b><br>ここでは何も入力せず、下のボタンを押して、おうちの人のスマホに出ている「つなぐQRコード」を写してください。
+     <div class="seg" style="margin-top:8px"><button type="button" class="primary" data-act="scanpair">QRコードを読み取る</button></div>
+     <details style="margin-top:8px"><summary>リンクを貼り付けてつなぐ</summary><label class="sr" for="pairtxt">つなぐリンク</label><textarea id="pairtxt" rows="3" style="width:100%;font:inherit;font-size:.8rem;margin-top:6px;border:2px solid var(--line);border-radius:10px;padding:.4em;background:var(--panel);color:var(--ink)" placeholder="おうちの人から届いた「つなぐリンク」を貼り付けます"></textarea><button type="button" data-act="pastepair">つなぐ</button></details></div>`
+   :`<div class="note"><b>子どものスマホで使うとき</b><br>ここでは何も入力せず、おうちの人のスマホで作った「つなぐリンク」をこのスマホで開くか、そのQRコードを読み取ってください。</div>`}</form>`;
 }
 /* ---------- 子機にするとき ---------- */
 function renderPair(info){
@@ -3137,7 +3169,7 @@ function renderChildSettings(){
    <details class="box"><summary>つながりを解除する</summary><p>このスマホの「やることカード」のデータを消して、最初の画面にもどします。</p><button type="button" class="del ${armed==='wipe'?'arm':''}" data-act="wipe">${armed==='wipe'?'本当に解除して消す':'解除して消す'}</button></details></div>`;
   const ch=(id,lab,on)=>`<label class="ck"><input type="checkbox" id="${id}" ${on?'checked':''}>${lab}</label>`;
   $('set').innerHTML=`${ch('s-sound','効果音を鳴らす',D.sound)}${ch('s-kana','ふりがな（よみがな）を表示',D.kana)}${ch('s-speak','カードやメッセージを自動で読み上げる',D.speak)}${ch('s-hc','白黒の高コントラスト表示',D.hc)}${ch('s-calm','動きを少なくする',D.calm)}
-    <div><span style="font-weight:700">文字の大きさ</span><div class="seg">${[['m','ふつう'],['l','大きい'],['xl','とても大きい']].map(([v,t])=>`<button type="button" data-size="${v}" aria-pressed="${D.size===v}">${t}</button>`).join('')}</div></div>`;
+    <div><span style="font-weight:700">文字の大きさ</span><div class="seg">${[['m','ふつう'],['l','大きい'],['xl','とても大きい']].map(([v,t])=>`<button type="button" data-size="${v}" aria-pressed="${D.size===v}">${t}</button>`).join('')}</div></div>${natSet(ch)}`;
 }
 
 /* ---------- おうちの人の画面 ---------- */
@@ -3212,7 +3244,7 @@ function drawParent(){
   drawPair(c);
   const ch=(id,lab,on)=>`<label class="ck"><input type="checkbox" id="${id}" ${on?'checked':''}>${lab}</label>`;
   if(!$('set').children.length)$('set').innerHTML=`${ch('s-sound','効果音を鳴らす',D.sound)}${ch('s-kana','ふりがな（よみがな）を表示',D.kana)}${ch('s-speak','カードやメッセージを自動で読み上げる',D.speak)}${ch('s-hc','白黒の高コントラスト表示',D.hc)}${ch('s-calm','動きを少なくする',D.calm)}
-    <div><span style="font-weight:700">文字の大きさ</span><div class="seg">${[['m','ふつう'],['l','大きい'],['xl','とても大きい']].map(([v,t])=>`<button type="button" data-size="${v}" aria-pressed="${D.size===v}">${t}</button>`).join('')}</div></div>
+    <div><span style="font-weight:700">文字の大きさ</span><div class="seg">${[['m','ふつう'],['l','大きい'],['xl','とても大きい']].map(([v,t])=>`<button type="button" data-size="${v}" aria-pressed="${D.size===v}">${t}</button>`).join('')}</div></div>${natSet(ch)}
     <form id="pinf" class="bar" style="margin:0"><label>暗証番号を変更<input id="s-pin" inputmode="numeric" maxlength="8" placeholder="新しい番号（4〜8けた）"></label><button type="submit">変更</button></form>`;
   if(!$('bk').children.length)$('bk').innerHTML=`<p style="margin:0 0 8px">機種変更のときや、もしものときのために、データを文字にして保存できます。</p>
     <div class="seg"><button type="button" data-act="export">バックアップの文字を作る</button></div>
@@ -3235,6 +3267,7 @@ function drawPair(c){
       ${qr?`<div style="width:220px;max-width:100%;background:#fff;padding:6px;border-radius:8px" aria-label="つなぐためのQRコード" role="img">${qr}</div>`:''}
       <textarea readonly rows="3" style="width:100%;font:inherit;font-size:.75rem;margin-top:8px;border:2px solid var(--line);border-radius:10px;padding:.4em;background:var(--panel);color:var(--ink)" onfocus="this.select()">${esc(link)}</textarea>
       <div class="seg"><button type="button" data-act="copylink" data-text="${esc(link)}">リンクをコピー</button><button type="button" data-act="sharelink" data-text="${esc(link)}">LINEなどで送る</button></div>
+      ${APP?`<p class="note">${esc(c.name)}さんもiPhoneアプリを使うときは、${esc(c.name)}さんのアプリの最初の画面で「QRコードを読み取る」を押して、このQRコードを写します。</p>`:''}
       <p class="note">このリンクには、${esc(c.name)}さんの記録を読むための鍵が入っています。家族以外には送らないでください。</p></details>
     <div class="seg" style="margin-top:10px"><button type="button" data-act="resnap" data-cid="${esc(c.id)}">子どものスマホの内容をそろえる</button><button type="button" class="${armed==='rp'+c.id?'del arm':''}" data-act="repair" data-cid="${esc(c.id)}">${armed==='rp'+c.id?'本当に作り直す':'リンクを作り直す'}</button><button type="button" class="del ${armed==='up'+c.id?'arm':''}" data-act="unpair" data-cid="${esc(c.id)}">${armed==='up'+c.id?'本当に解除':'つながりを解除'}</button></div>`;
 }
@@ -3261,6 +3294,8 @@ app.addEventListener('click',e=>{
     case 'repair':{const id=b.dataset.cid;if(!arm('rp'+id))return;armed=null;makePair(id).then(()=>{drawParent();toast('新しいリンクを作りました。子どものスマホで開き直してください')});break}
     case 'resnap':{const id=b.dataset.cid;S.out=S.out||{};(S.out[id]=S.out[id]||[]).push({snap:true});save();syncNow().then(()=>{drawParent();toast('子どものスマホに今の内容を送りました')});break}
     case 'unpair':{const id=b.dataset.cid;if(!arm('up'+id))return;armed=null;S.out=S.out||{};(S.out[id]=S.out[id]||[]).push({unpair:true});S.pair[id].gone=true;save();syncNow().then(()=>drawParent());drawParent();break}
+    case 'scanpair':scanPair();break;
+    case 'pastepair':usePairText(($('pairtxt')||{}).value);break;
     case 'copylink':{const t=b.dataset.text;try{navigator.clipboard.writeText(t).then(()=>toast('コピーしました'),()=>toast('長押しで選んでコピーしてください'))}catch(err){}break}
     case 'sharelink':{const t=b.dataset.text;if(navigator.share)navigator.share({title:'やることカード',text:'このリンクを子どものスマホで開いてください',url:t}).catch(()=>{});else toast('共有ボタンが使えないので、コピーして送ってください');break}
     case 'syncNow':syncNow().then(()=>renderChildSettings());break;
@@ -3305,6 +3340,9 @@ app.addEventListener('submit',e=>{
 });
 app.addEventListener('change',e=>{const t=e.target;
   if(t.id==='dsel'){CD=t.value||today();renderParent();return}
+  if(t.id==='s-vib'){D.vib=t.checked;saveD();return}
+  if(/^n-(am|pm)(-t)?$/.test(t.id)){const k=t.id.slice(2,4);D.nt=D.nt||{};const x=D.nt[k]=D.nt[k]||{t:NT_DEF[k]};
+    if(t.type==='checkbox'){x.on=t.checked;const ti=$('n-'+k+'-t');if(ti&&ti.value)x.t=ti.value}else{x.t=t.value||NT_DEF[k]}saveD();natSchedule(t.type==='checkbox'?t.checked:!!x.on);return}
   if(t.id==='s-sound'){D.sound=t.checked;if(D.sound)snd.flick()}else if(t.id==='s-kana')D.kana=t.checked;else if(t.id==='s-speak')D.speak=t.checked;else if(t.id==='s-hc')D.hc=t.checked;else if(t.id==='s-calm')D.calm=t.checked;else return;
   saveD();applyD()});
 
@@ -3334,7 +3372,7 @@ let lastTouch=Date.now(),lastPoll=0;
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true}));
 /* 画面を使っている間（最後の操作から10分以内）は20秒おき、それ以外は4分おきに確認 */
 setInterval(()=>{if(document.hidden)return;const busy=Date.now()-lastTouch<600000,gap=busy?20000:240000;if(Date.now()-lastPoll>=gap){lastPoll=Date.now();syncNow()}},5000);
-applyD();route();syncNow();
+applyD();route();syncNow();natSchedule(false);
 }
 
 </script>

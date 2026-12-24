@@ -1,0 +1,41 @@
+# やることカード iPhoneアプリ（ios-app フォルダ）を Codemagic でビルドし、TestFlight に送る設定
+# 使う前に、Codemagic の画面で次の2つを用意します（手順書を参照）
+#   1. App Store Connect API キー（名前：yarukoto-asc）
+#   2. 配布用の証明書（Codemagic の画面で作成できます）
+workflows:
+  ios-testflight:
+    name: iPhoneアプリ → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: ios-app
+    integrations:
+      app_store_connect: yarukoto-asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.digilabchiba.yarukotocard
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      node: 24
+      xcode: latest
+    scripts:
+      - name: 部品を入れる
+        script: npm ci
+      - name: Webの中身をiPhoneプロジェクトへうつす
+        script: npx cap sync ios
+      - name: 署名の設定
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: アプリ（ipa）を作る
+        script: |
+          # ビルド番号は Codemagic のビルド回数（1, 2, 3…）を使う
+          NEXT=${BUILD_NUMBER:-1}
+          echo "build number: $NEXT"
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --archive-xcargs "CURRENT_PROJECT_VERSION=$NEXT"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
