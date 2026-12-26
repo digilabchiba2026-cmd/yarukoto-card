@@ -178,5 +178,18 @@ form.add details>summary{cursor:pointer;font-weight:700;color:var(--sub);margin-
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6em 1.2em;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* きせかえ（アプリ版だけ）。高コントラスト設定のときは使わない */
+:root[data-skin=piyo]:not([data-hc=on]){--bg:light-dark(#fff7df,#241d0e);--panel:light-dark(#fffdf6,#2f2715);--ink:light-dark(#3d2a00,#f3e9c6);--sub:light-dark(#6b5420,#d9c79a);--leaf:light-dark(#8a5800,#ffcf5a);--onleaf:light-dark(#fff,#2a1d00);--line:light-dark(#ecd9a8,#4d3f22);--done:light-dark(#fff0c2,#3e3216)}
+:root[data-skin=piyo]:not([data-hc=on]) body{background-image:radial-gradient(circle,light-dark(#ffe7a3,#3a2f14) 3px,transparent 4px);background-size:46px 46px}
+:root[data-skin=umi]:not([data-hc=on]){--bg:light-dark(#eef7fc,#0e1d2a);--panel:light-dark(#fff,#16293a);--ink:light-dark(#0c2a40,#e6f3fb);--sub:light-dark(#3d5a6e,#b3cde0);--leaf:light-dark(#1f6fae,#7cc4f2);--onleaf:light-dark(#fff,#06202f);--line:light-dark(#c9e1ef,#2c4558);--done:light-dark(#ddeffa,#183650)}
+:root[data-skin=umi]:not([data-hc=on]) body{background-image:repeating-linear-gradient(170deg,transparent 0 38px,light-dark(#e0f0fa,#12263a) 38px 46px)}
+.skins{display:grid;gap:14px;text-align:center}
+.skgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.skb{display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:20px;border:3px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+.skb[aria-pressed=true]{border-color:var(--leaf);box-shadow:0 0 0 3px var(--leaf) inset}
+.skb[aria-disabled=true]{opacity:.6}
+.skb small{color:var(--sub);font-weight:400}
+.skpv svg{width:120px;height:120px;display:block}
 :root[data-calm=on] *{animation:none!important;transition:none!important}
 </style>

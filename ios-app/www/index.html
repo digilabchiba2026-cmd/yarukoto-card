@@ -189,6 +189,19 @@ form.add details>summary{cursor:pointer;font-weight:700;color:var(--sub);margin-
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6em 1.2em;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* きせかえ（アプリ版だけ）。高コントラスト設定のときは使わない */
+:root[data-skin=piyo]:not([data-hc=on]){--bg:light-dark(#fff7df,#241d0e);--panel:light-dark(#fffdf6,#2f2715);--ink:light-dark(#3d2a00,#f3e9c6);--sub:light-dark(#6b5420,#d9c79a);--leaf:light-dark(#8a5800,#ffcf5a);--onleaf:light-dark(#fff,#2a1d00);--line:light-dark(#ecd9a8,#4d3f22);--done:light-dark(#fff0c2,#3e3216)}
+:root[data-skin=piyo]:not([data-hc=on]) body{background-image:radial-gradient(circle,light-dark(#ffe7a3,#3a2f14) 3px,transparent 4px);background-size:46px 46px}
+:root[data-skin=umi]:not([data-hc=on]){--bg:light-dark(#eef7fc,#0e1d2a);--panel:light-dark(#fff,#16293a);--ink:light-dark(#0c2a40,#e6f3fb);--sub:light-dark(#3d5a6e,#b3cde0);--leaf:light-dark(#1f6fae,#7cc4f2);--onleaf:light-dark(#fff,#06202f);--line:light-dark(#c9e1ef,#2c4558);--done:light-dark(#ddeffa,#183650)}
+:root[data-skin=umi]:not([data-hc=on]) body{background-image:repeating-linear-gradient(170deg,transparent 0 38px,light-dark(#e0f0fa,#12263a) 38px 46px)}
+.skins{display:grid;gap:14px;text-align:center}
+.skgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.skb{display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:20px;border:3px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+.skb[aria-pressed=true]{border-color:var(--leaf);box-shadow:0 0 0 3px var(--leaf) inset}
+.skb[aria-disabled=true]{opacity:.6}
+.skb small{color:var(--sub);font-weight:400}
+.skpv svg{width:120px;height:120px;display:block}
 :root[data-calm=on] *{animation:none!important;transition:none!important}
 </style></head>
 <body>
@@ -3025,6 +3038,61 @@ function tree(n,fresh){
    ${fl}${fu}
   </g></svg>`;
 }
+/* ---------- きせかえ（スキン）：アプリ版だけ ----------
+   ・子どもが選び、その端末の中だけに保存（D.skins[子どもID]）。親子のやり取りには載せないので、Web版とも混ぜて使える
+   ・将来の課金：free:false のスキンは D.owned に入っていないと鍵がかかる（購入はおうちの人の画面から） */
+const SKINS=[
+ {id:'mori',name:'もり',title:'せいちょうの木',u1:'花',u2:'実',msg:'せいちょうの木に 花が さいたよ。',big:'せいちょうの木に 実が なったよ！',say:'はなが さいたよ',sayBig:'きに みが なったよ',free:true},
+ {id:'piyo',name:'ひよこ',title:'ひよこの ぴよ',u1:'ハート',u2:'メダル',msg:'ぴよが ハートを もらったよ。',big:'ぴよが メダルを もらったよ！',say:'ぴよが はーとを もらったよ',sayBig:'ぴよが めだるを もらったよ',free:true},
+ {id:'umi',name:'うみ',title:'くじらの くうちゃん',u1:'おさかな',u2:'たから',msg:'おさかなの ともだちが ふえたよ。',big:'たからものを みつけたよ！',say:'おさかなの ともだちが ふえたよ',sayBig:'たからものを みつけたよ',free:true}];
+let skinPick=false;
+const skinOwned=sk=>sk.free||((D.owned||[]).indexOf(sk.id)>=0);
+const SK=c=>{const id=((D.skins||{})[c||cid()])||'mori';const sk=SKINS.find(x=>x.id===id)||SKINS[0];return skinOwned(sk)?sk:SKINS[0]};
+function applySkin(c){const sk=SK(c);if(sk.id==='mori')delete document.documentElement.dataset.skin;else document.documentElement.dataset.skin=sk.id}
+const RING=[[150,40],[238,78],[270,160],[236,240],[64,240],[30,160],[62,78],[110,22],[190,22],[150,270]];
+function medalRow(k,fresh,d){let o='';const m=Math.min(k,12);for(let i=0;i<m;i++){const x=150-(m-1)*12+i*24;o+=`<use href="#${d}" x="${x-11}" y="268" ${fresh&&i===m-1?'class="fl-new"':''}/>`}return o}
+function piyo(n,fresh){
+  const s=.62+.38*Math.min(n,20)/20,h=n%10,k=Math.floor(n/10),newBig=fresh&&n>0&&n%10===0;
+  let hs='';for(let i=0;i<h;i++){const[x,y]=RING[i];hs+=`<use href="#ht" x="${x-12}" y="${y-12}" ${fresh&&i===h-1&&!newBig?'class="fl-new"':''}/>`}
+  const egg=n<3,body=egg?`<ellipse cx="150" cy="170" rx="62" ry="78" fill="#fffaf0" stroke="#e7d9b8" stroke-width="3"/><ellipse cx="128" cy="140" rx="14" ry="22" fill="#fff" opacity=".8"/>${n>0?'<path d="M100 170 l14 -12 l12 12 l14 -14 l12 14 l14 -12 l12 12" stroke="#c9a56a" stroke-width="4" fill="none" stroke-linejoin="round"/>':''}${n>1?'<path d="M150 158 l-6 -16 l8 -8" stroke="#c9a56a" stroke-width="3" fill="none"/>':''}`
+  :`<g transform="translate(150 175) scale(${s.toFixed(3)}) translate(-150 -175)">
+     <path d="M126 232 l-8 18 M126 232 l0 20 M126 232 l8 18 M174 232 l-8 18 M174 232 l0 20 M174 232 l8 18" stroke="#f08a24" stroke-width="5" stroke-linecap="round"/>
+     <ellipse cx="150" cy="185" rx="74" ry="62" fill="#ffd84d"/><ellipse cx="150" cy="200" rx="46" ry="34" fill="#ffe98a"/>
+     <ellipse cx="86" cy="185" rx="20" ry="34" fill="#f7c52e" transform="rotate(20 86 185)"/><ellipse cx="214" cy="185" rx="20" ry="34" fill="#f7c52e" transform="rotate(-20 214 185)"/>
+     <circle cx="150" cy="112" r="52" fill="#ffd84d"/><path d="M140 62 q4 -18 12 -4 q6 -16 10 2" fill="#ffd84d" stroke="#f0b800" stroke-width="3"/>
+     <circle cx="130" cy="108" r="7" fill="#2a1d00"/><circle cx="170" cy="108" r="7" fill="#2a1d00"/><circle cx="132" cy="105" r="2.4" fill="#fff"/><circle cx="172" cy="105" r="2.4" fill="#fff"/>
+     <circle cx="118" cy="126" r="9" fill="#ff9aa8" opacity=".7"/><circle cx="182" cy="126" r="9" fill="#ff9aa8" opacity=".7"/>
+     <path d="M140 122 l10 12 l10 -12 z" fill="#f08a24"/>${n>=30?'<path d="M128 66 l8 -22 l14 14 l14 -14 l8 22 z" fill="#ffc83d" stroke="#b7791f" stroke-width="3"/>':''}</g>`;
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="ひよこの ぴよ。ハートが${h}こ、メダルが${k}こ">
+  <defs><g id="ht"><path d="M12 21 C4 15 0 10 3 6 C6 1 11 2 12 6 C13 2 18 1 21 6 C24 10 20 15 12 21Z" fill="#ff6f91" stroke="#c2416a" stroke-width="1.2"/></g>
+  <g id="md"><circle cx="11" cy="11" r="10" fill="#ffc83d" stroke="#b7791f" stroke-width="2"/><path d="M11 5 l2 4.5 l5 .5 l-4 3 l1.5 5 l-4.5 -2.8 l-4.5 2.8 l1.5 -5 l-4 -3 l5 -.5z" fill="#fff6c8"/></g></defs>
+  <ellipse cx="150" cy="258" rx="110" ry="12" fill="#c9a56a" opacity=".35"/>${body}${hs}${medalRow(k,newBig,'md')}</svg>`;
+}
+function kujira(n,fresh){
+  const s=.62+.38*Math.min(n,20)/20,h=n%10,k=Math.floor(n/10),newBig=fresh&&n>0&&n%10===0;
+  let fs='';for(let i=0;i<h;i++){const[x,y]=RING[i];fs+=`<use href="#fi" x="${x-14}" y="${y-9}" ${fresh&&i===h-1&&!newBig?'class="fl-new"':''}/>`}
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="くじらの くうちゃん。おさかなが${h}ひき、たからが${k}こ">
+  <defs><g id="fi"><path d="M4 9 q10 -10 20 0 q-10 10 -20 0z" fill="#ff9a3d"/><path d="M22 9 l6 -6 v12z" fill="#ff9a3d"/><circle cx="9" cy="8" r="1.6" fill="#1b2a21"/></g>
+  <g id="tr"><path d="M11 1 l3 7 l7 .6 l-5.4 4.6 l1.7 7 l-6.3 -3.8 l-6.3 3.8 l1.7 -7 l-5.4 -4.6 l7 -.6z" fill="#ffe066" stroke="#c99a00" stroke-width="1.5"/></g></defs>
+  <path d="M10 250 q35 -16 70 0 t70 0 t70 0 t70 0 v40 h-280z" fill="#9fd6f5" opacity=".55"/>
+  <g transform="translate(150 170) scale(${s.toFixed(3)}) translate(-150 -170)">
+   ${fresh?'<path d="M150 70 q-8 -30 -26 -36 M150 70 q0 -32 0 -44 M150 70 q8 -30 26 -36" stroke="#7cc4f2" stroke-width="6" fill="none" stroke-linecap="round"/>':''}
+   <path d="M52 170 C52 110 110 80 160 84 C220 88 250 130 246 170 C242 210 200 232 150 232 C100 232 52 214 52 170Z" fill="#3b8fd6"/>
+   <path d="M246 166 q24 -30 40 -24 q-10 22 -26 34 q16 12 26 34 q-16 6 -40 -24z" fill="#3b8fd6"/>
+   <path d="M66 190 C90 226 200 230 236 190 C200 214 100 214 66 190Z" fill="#d9f0ff"/>
+   <circle cx="104" cy="152" r="9" fill="#06202f"/><circle cx="107" cy="149" r="3" fill="#fff"/>
+   <circle cx="92" cy="176" r="10" fill="#ff9aa8" opacity=".6"/><path d="M80 186 q16 10 32 0" stroke="#06202f" stroke-width="4" fill="none" stroke-linecap="round"/>
+   <path d="M150 196 q10 24 34 22" stroke="#2a72b0" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+  ${fs}${medalRow(k,newBig,'tr')}</svg>`;
+}
+function grow(n,fresh,c){const sk=SK(c);return sk.id==='piyo'?piyo(n,fresh):sk.id==='umi'?kujira(n,fresh):tree(n,fresh)}
+function skinPicker(){const c=cid(),cur=SK(c).id;
+  return `<section class="skins" aria-labelledby="skh"><h2 id="skh">きせかえ</h2><p style="margin:0">すきな ものを えらんでね。</p>
+   <div class="skgrid">${SKINS.map(sk=>{const own=skinOwned(sk);return `<button type="button" class="skb" data-act="skinset" data-skin="${sk.id}" aria-pressed="${cur===sk.id}" ${own?'':'aria-disabled="true"'}>
+     <span class="skpv" data-pv="${sk.id}" aria-hidden="true">${sk.id==='piyo'?piyo(12,false):sk.id==='umi'?kujira(12,false):tree(12,false)}</span>
+     <b>${esc(sk.name)}</b><small>${esc(sk.title)}</small>${own?'':'<small>🔒 おうちの ひとに たのんでね</small>'}</button>`}).join('')}</div>
+   <button type="button" data-act="skinback">もどる</button></section>`}
+
 const tenDots=n=>`<span class="ten" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i<n%10?'on':''}"></i>`).join('')}</span>`;
 
 /* ---------- こども画面 ---------- */
@@ -3039,17 +3107,19 @@ function renderChild(){
   let html=`<div><p class="date">${d.getMonth()+1}がつ ${d.getDate()}にち（${WD[d.getDay()]}）</p><h2>${esc(k.name)}さんの きょうの やること</h2></div>`;
   if(unseen.length)html+=`<button class="mail" type="button" data-act="mail">📬 メッセージが ${unseen.length}こ とどいたよ！</button>`;
   if(l.length)html+=`<ol class="dots" aria-label="すすみぐあい ${l.filter(x=>x.done).length} / ${l.length}">${l.map((t,j)=>`<li class="${t.done?'on':''} ${j===i?'now':''}" aria-label="${j+1}ばんめ ${t.done?'おわり':j===i?'いま':'まだ'}">${t.done?'✓':j+1}</li>`).join('')}</ol>`;
-  const rest=`つぎの 実まで あと ${10-n%10} こ`;
-  if(!l.length)html+=`<div class="empty">きょうの やることは まだ ありません。<br>せんせいか おうちの ひとに きいてみよう。</div><div class="mini">${tree(n,false)}<div><b>せいちょうの木</b><br>さいた 花：${n} こ ／ 実：${Math.floor(n/10)} こ<br>${tenDots(n)}<small>${rest}</small></div></div>`;
+  applySkin(c);const sk=SK(c);
+  if(skinPick){app.innerHTML=`<div class="kid">${skinPicker()}</div>`;return}
+  const rest=`つぎの ${sk.u2}まで あと ${10-n%10} こ`;
+  if(!l.length)html+=`<div class="empty">きょうの やることは まだ ありません。<br>せんせいか おうちの ひとに きいてみよう。</div><div class="mini">${grow(n,false,c)}<div><b>${esc(sk.title)}</b><br>${sk.id==='mori'?`さいた 花：${n} こ`:`${esc(sk.u1)}：${n%10} こ`} ／ ${esc(sk.u2)}：${Math.floor(n/10)} こ<br>${tenDots(n)}<small>${rest}</small></div></div>`;
   else if(i<0){
     const fresh=celebrateNow,ms=fresh&&n%10===0;celebrateNow=false;
     const tc=V.cheers.filter(x=>x.cid===c&&x.date===td);
-    html+=`<section class="cele" aria-live="polite"><h2>${ms?`${n}こめの 花！`:'ぜんぶ できたね！'}</h2>
-     <p style="margin:0;font-weight:700">${ms?'せいちょうの木に 実が なったよ！':'せいちょうの木に 花が さいたよ。'}</p>${tree(n,fresh)}
-     <p class="cnt">さいた 花：${n} こ ／ 実：${Math.floor(n/10)} こ</p>${tenDots(n)}<p style="margin:0">${rest}</p>
+    html+=`<section class="cele" aria-live="polite"><h2>${ms?`${n}こめの ${esc(sk.u1)}！`:'ぜんぶ できたね！'}</h2>
+     <p style="margin:0;font-weight:700">${esc(ms?sk.big:sk.msg)}</p>${grow(n,fresh,c)}
+     <p class="cnt">${sk.id==='mori'?`さいた 花：${n} こ`:`${esc(sk.u1)}：${n%10} こ`} ／ ${esc(sk.u2)}：${Math.floor(n/10)} こ</p>${tenDots(n)}<p style="margin:0">${rest}</p>
      ${tc.length?`<div class="cheers">${tc.map(x=>`<div class="ch"><span class="st" aria-hidden="true">${esc(x.stamp)}</span><div><b>${esc(x.msg||'よく がんばったね')}</b><br><small>${esc(x.from)}より</small></div></div>`).join('')}</div>`:''}
-     <button type="button" data-act="undo">↩ ひとつ もどす</button></section>`;
-    if(fresh)setTimeout(()=>{ms?snd.fruit():snd.all();if(D.speak)speak(ms?'じゅっこめの はな。きに みが なったよ':'ぜんぶ できたね。はなが さいたよ')},50);
+     <div class="sub2"><button type="button" data-act="undo">↩ ひとつ もどす</button><button type="button" data-act="skin">🎨 きせかえ</button></div></section>`;
+    if(fresh)setTimeout(()=>{ms?snd.fruit():snd.all();if(D.speak)speak(ms?sk.sayBig:'ぜんぶ できたね。'+sk.say)},50);
   } else {
     const t=l[i],nx=l[i+1];
     const hp=V.help.filter(h=>h.cid===c&&h.tid===t.id).slice(-1)[0];
@@ -3065,9 +3135,9 @@ function renderChild(){
       </article></section>
       ${wait?'<p class="hstat wait" role="status">🙋 '+HELPMSG()+'</p>':okh?`<p class="hstat ok" role="status">✅ おうちの ひとが きづいたよ</p>`:''}
       <div class="acts"><button type="button" data-act="say">🔊 よむ</button><button class="go" type="button" data-act="go">できた！</button><button class="helpb" type="button" data-act="help" ${wait?'disabled':''}>🙋 こまった</button></div>
-      <div class="sub2"><button type="button" data-act="undo" ${l.some(x=>x.done)?'':'disabled'}>↩ ひとつ もどす</button></div>
+      <div class="sub2"><button type="button" data-act="undo" ${l.some(x=>x.done)?'':'disabled'}>↩ ひとつ もどす</button><button type="button" data-act="skin">🎨 きせかえ</button></div>
       <p class="next">${nx?`<span>つぎは：</span> ${esc(nx.icon)} ${esc(D.kana&&nx.kana?nx.kana:nx.text)}`:'<span>これで さいご！</span>'}</p>
-      <div class="mini">${tree(n,false)}<div><b>せいちょうの木</b><br>さいた 花：${n} こ ／ 実：${Math.floor(n/10)} こ<br>${tenDots(n)}<small>${rest}</small></div></div>`;
+      <div class="mini">${grow(n,false,c)}<div><b>${esc(sk.title)}</b><br>${sk.id==='mori'?`さいた 花：${n} こ`:`${esc(sk.u1)}：${n%10} こ`} ／ ${esc(sk.u2)}：${Math.floor(n/10)} こ<br>${tenDots(n)}<small>${rest}</small></div></div>`;
   }
   app.innerHTML=`<div class="kid">${html}</div>`;
   const card=$('card');if(card)bindCard(card,l[i]);
@@ -3289,6 +3359,11 @@ app.addEventListener('click',e=>{
     case 'go':ac();cur&&fly($('card'),cur);break;
     case 'say':cur&&speak(cur.kana||cur.text);break;
     case 'help':if(cur&&doOp({t:'help',cid:c,date:td,tid:cur.id,place:'home'})){snd.bell();renderChild();speak(HELPMSG())}break;
+    case 'skin':skinPick=true;renderChild();window.scrollTo(0,0);break;
+    case 'skinback':skinPick=false;renderChild();break;
+    case 'skinset':{const sk=SKINS.find(x=>x.id===b.dataset.skin);if(!sk)break;
+      if(!skinOwned(sk)){toast('おうちの ひとに たのんでね');break}
+      D.skins=D.skins||{};D.skins[c]=sk.id;saveD();skinPick=false;snd.flick();renderChild();toast(sk.name+'に きせかえたよ');break}
     case 'undo':{const last=l.filter(x=>x.done).sort((a,b)=>b.doneAt-a.doneAt)[0];if(last&&doOp({t:'undo',cid:c,date:td,tid:last.id,place:'home'})){snd.undo();renderChild();toast('ひとつ もどしたよ')}break}
     case 'pairOk':{const info=readPairHash();if(!info||info==='bad')return;const N=fresh();N.mode='child';N.link=info;N.pinH=info.h||'';N.children=[{id:info.id,name:info.n,code:'',fpin:'',classes:[],flowers:[]}];N.tasks={[info.id]:{}};
       S=N;V=S;save();D.child=info.id;R.cid=info.id;saveD();parentOn=false;view='child';history.replaceState(null,'',location.pathname);route();syncNow();toast('つながりました');break}

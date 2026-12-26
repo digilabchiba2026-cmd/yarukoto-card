@@ -348,6 +348,11 @@ app.addEventListener('click',e=>{
     case 'go':ac();cur&&fly($('card'),cur);break;
     case 'say':cur&&speak(cur.kana||cur.text);break;
     case 'help':if(cur&&doOp({t:'help',cid:c,date:td,tid:cur.id,place:'home'})){snd.bell();renderChild();speak(HELPMSG())}break;
+    case 'skin':skinPick=true;renderChild();window.scrollTo(0,0);break;
+    case 'skinback':skinPick=false;renderChild();break;
+    case 'skinset':{const sk=SKINS.find(x=>x.id===b.dataset.skin);if(!sk)break;
+      if(!skinOwned(sk)){toast('おうちの ひとに たのんでね');break}
+      D.skins=D.skins||{};D.skins[c]=sk.id;saveD();skinPick=false;snd.flick();renderChild();toast(sk.name+'に きせかえたよ');break}
     case 'undo':{const last=l.filter(x=>x.done).sort((a,b)=>b.doneAt-a.doneAt)[0];if(last&&doOp({t:'undo',cid:c,date:td,tid:last.id,place:'home'})){snd.undo();renderChild();toast('ひとつ もどしたよ')}break}
     case 'pairOk':{const info=readPairHash();if(!info||info==='bad')return;const N=fresh();N.mode='child';N.link=info;N.pinH=info.h||'';N.children=[{id:info.id,name:info.n,code:'',fpin:'',classes:[],flowers:[]}];N.tasks={[info.id]:{}};
       S=N;V=S;save();D.child=info.id;R.cid=info.id;saveD();parentOn=false;view='child';history.replaceState(null,'',location.pathname);route();syncNow();toast('つながりました');break}
