@@ -38,4 +38,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # 内部テスト（自分・家族）だけなら審査は不要。外部テスターに配るときは true にして、
+        # App Store Connect の TestFlight >「テスト情報」を入力しておく
+        submit_to_testflight: false
